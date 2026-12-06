@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Check, GripVertical, Pencil, Plus, X } from "lucide-react";
 import { PROVIDERS, pushSettingsSoon, onSettingsPulled } from "../lib/api";
+import { DEFAULT_PROVIDER } from "../lib/providers";
 import { addEntry, addGroup, describeChain, entryCandidates, makeGroup, moveEntry, readChain, removeEntry, updateEntry, writeChain } from "../lib/chain";
 import { logEvent } from "../lib/debugLog";
 import { isBrowserSource } from "../lib/browserModels";
@@ -11,7 +12,7 @@ import VariantList from "./VariantList";
 
 const hasKey = provider => !!localStorage.getItem(PROVIDERS[provider].tokenKey);
 const fallbackOn = () => localStorage.getItem("use_fallbacks") === "true";
-const EMPTY_FORM = { provider: "puter", model: "", name: "" };
+const EMPTY_FORM = { provider: DEFAULT_PROVIDER, model: "", name: "" };
 
 function SourceSelect({ id, value, onChange }) {
   return (
