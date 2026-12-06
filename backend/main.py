@@ -232,14 +232,14 @@ def init_db():
     conn.commit()
     conn.close()
 
-def ensure_schema(init=init_db, attempts=8, delay=1.0) -> bool:
+def ensure_schema(init=init_db, attempts=8, delay=1.0, what="Schema check") -> bool:
     """Create the tables if they are missing. Turso can refuse requests for a while around a deploy, and a database
     that has been used already has its tables, so a failure here must not stop the server from starting."""
     try:
         with_db_retry(init, attempts=attempts, delay=delay)
         return True
     except Exception as e:
-        print(f"Schema check failed, starting anyway: {e}", flush=True)
+        print(f"{what} failed, starting anyway: {e}", flush=True)
         return False
 
 def retry_schema_in_background(init=init_db, every=30, tries=40):
@@ -288,7 +288,9 @@ def run_migrations():
     conn.commit()
     conn.close()
 
-with_db_retry(run_migrations)
+# Same tolerance as the schema step: a Turso hiccup during a deploy must not crash the server at startup.
+if not ensure_schema(run_migrations, what="Migration"):
+    retry_schema_in_background(run_migrations)
 
 def require_user(x_auth_token: str = Header(...)) -> str:
     conn = get_db()
