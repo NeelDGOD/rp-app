@@ -122,6 +122,25 @@ export const ALL_PROVIDERS = {
       { label: "GLM 5.3 Flash (0.7x)", model: "z-ai/glm-5.3-flash" },
     ],
   },
+  hms: {
+    label: "100milionseek",
+    tokenKey: "hms_token", modelKey: "hms_model", defaultModel: "deepseek-v4.1-flash-free",
+    tokenLabel: "100milionseek API Key", tokenPlaceholder: "hms-…",
+    modelHint: "One model, free: 100 million tokens a day per account, 5 requests at once. It adds its own hidden instructions of about 600 tokens to every request",
+    modelExample: "deepseek-v4.1-flash-free",
+    presets: [{ label: "DeepSeek V4.1 Flash (free)", model: "deepseek-v4.1-flash-free" }],
+  },
+  numes: {
+    label: "Numes",
+    tokenKey: "numes_token", modelKey: "numes_model", defaultModel: "deepseek/deepseek-v4.1-flash:free",
+    tokenLabel: "Numes API Key", tokenPlaceholder: "sk-numes-v1-…",
+    modelHint: "Model id from numes.ai/dashboard/models; the ones ending in :free cost nothing. The free ones are often at capacity, so it is best placed late in the list",
+    modelExample: "deepseek/deepseek-v4.1-flash:free",
+    presets: [
+      { label: "DeepSeek 4.1 Flash (free)", model: "deepseek/deepseek-v4.1-flash:free" },
+      { label: "Amazon Ergo 1.0 (free)", model: "amazon/ergo-1.0:free" },
+    ],
+  },
   freetheai: {
     label: "FreeTheAI",
     tokenKey: "freetheai_token", modelKey: "freetheai_model", defaultModel: "fta/ocz/deepseek-v4.1-flash-free",
@@ -139,8 +158,8 @@ export const ALL_PROVIDERS = {
 
 // Sources switched off for now. They disappear from the app, but their saved keys and model-list entries are
 // kept and still synced, so removing a name from this list brings them back exactly as they were.
-const DISABLED = ["navy", "nvidia", "mistral", "groq"];
+const DISABLED = ["navy", "nvidia", "mistral", "groq", "openrouter", "gemini", "puter", "forest", "freetheai"];
 
 export const PROVIDERS = Object.fromEntries(Object.entries(ALL_PROVIDERS).filter(([id]) => !DISABLED.includes(id)));
 
-export const DEFAULT_PROVIDER = "gemini";
+export const DEFAULT_PROVIDER = "budsai";

@@ -27,6 +27,8 @@ OPENAI_COMPAT_BASE_URLS = {
     "budsai": "https://apichat.budsin.dev/v1",
     "forest": "https://theforestproxy.pages.dev/v1",
     "routmy": "https://api.rout.my/v1",
+    "hms": "https://100milionseek.top/v1",
+    "numes": "https://api.numes.ai/api/v1",
 }
 PUTER_URL = "https://api.puter.com/drivers/call"
 # A stalled provider (Puter can hang instead of erroring once its allowance is
@@ -54,8 +56,8 @@ CLIENT_LOG_MAX_ROWS = 3000
 CLIENT_LOG_BATCH = 200
 SYNCED_SETTINGS = (
     # "hf_token", "hf_model",
-    "openrouter_token", "nvidia_token", "gemini_token", "mistral_token", "groq_token", "navy_token", "puter_token", "freetheai_token", "budsai_token", "forest_token", "routmy_token",
-    "openrouter_model", "nvidia_model", "gemini_model", "mistral_model", "groq_model", "navy_model", "puter_model", "freetheai_model", "budsai_model", "forest_model", "routmy_model",
+    "openrouter_token", "nvidia_token", "gemini_token", "mistral_token", "groq_token", "navy_token", "puter_token", "freetheai_token", "budsai_token", "forest_token", "routmy_token", "hms_token", "numes_token",
+    "openrouter_model", "nvidia_model", "gemini_model", "mistral_model", "groq_model", "navy_model", "puter_model", "freetheai_model", "budsai_model", "forest_model", "routmy_model", "hms_model", "numes_model",
     "llm_provider", "saved_models", "use_fallbacks", "model_chain",
 )
 
@@ -680,11 +682,15 @@ def bot_check(e: Exception) -> bool:
 
 # A bot check can be intermittent, so it is retried a couple of times, like a moderation rejection; if it persists,
 # the source's other models are skipped (they sit behind the same check) and the next source is tried.
+def capacity_busy(e: Exception) -> bool:
+    """Numes' free route answers 429 "provider capacity is exhausted" when its upstream is full; it usually clears within seconds."""
+    return "provider capacity is exhausted" in str(e).lower()
+
 def retryable(e: Exception) -> bool:
-    return MODERATION_ERROR in str(e) or bot_check(e)
+    return MODERATION_ERROR in str(e) or bot_check(e) or capacity_busy(e)
 
 def pause_before_retry(e: Exception):
-    if bot_check(e):
+    if bot_check(e) or capacity_busy(e):
         time.sleep(2)
 
 # Some sources are called from the user's browser, because they refuse requests from this server. For those, every
@@ -730,7 +736,10 @@ def complete(llm: list, messages: list, user_id: str) -> str:
         client, model_id = get_client(provider, token, model)
         for attempt in range(1 + MODERATION_RETRIES):
             try:
-                return client.chat.completions.create(model=model_id, messages=messages).choices[0].message.content
+                content = client.chat.completions.create(model=model_id, messages=messages).choices[0].message.content
+                if not content or not content.strip():
+                    raise RuntimeError(f"{provider} returned an empty reply (a reasoning model can spend its whole token allowance thinking)")
+                return content
             except Exception as e:
                 failure = e
                 retry = attempt < MODERATION_RETRIES and retryable(e)
