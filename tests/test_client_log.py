@@ -1,8 +1,16 @@
-"""The app's own log: what the browser saw (settings changes, model calls, retries, errors), stored per account, readable
+﻿"""The app's own log: what the browser saw (settings changes, model calls, retries, errors), stored per account, readable
 with a revocable debug key that shows the log and a summary of the settings, and never keys or chat text."""
 import json
+from datetime import datetime, timedelta
 
 from harness import Api, FakeLLM, load_backend
+
+# The server prunes events older than its retention window, so test timestamps must be recent, not hardcoded.
+BASE = datetime.utcnow().replace(microsecond=0) - timedelta(minutes=10)
+
+
+def stamp(seconds=0):
+    return (BASE + timedelta(seconds=seconds)).isoformat() + "Z"
 
 
 def setup():
@@ -14,13 +22,13 @@ def post(api, events, device="phone"):
 
 
 def event(kind="model-call", message="", **data):
-    return {"t": "2026-10-24T12:00:00Z", "kind": kind, "message": message, "data": data}
+    return {"t": stamp(0), "kind": kind, "message": message, "data": data}
 
 
 def test_events_are_stored_and_listed_newest_first():
     api = setup()
-    first = dict(event("settings", "chain changed"), t="2026-10-24T12:00:00Z")
-    second = dict(event("model-call", "budsai glm-5-3-flash 429", provider="budsai", status=429), t="2026-10-24T12:00:05Z")
+    first = dict(event("settings", "chain changed"), t=stamp(0))
+    second = dict(event("model-call", "budsai glm-5-3-flash 429", provider="budsai", status=429), t=stamp(5))
     assert post(api, [first, second]).json() == {"stored": 2}
     got = api.c.get("/client-log", headers=api.h()).json()["events"]
     assert [e["kind"] for e in got] == ["model-call", "settings"]
@@ -56,7 +64,7 @@ def test_only_the_newest_rows_are_kept():
     api = setup()
     api.mod.CLIENT_LOG_MAX_ROWS = 5
     for i in range(8):
-        post(api, [dict(event("x", f"e{i}"), t=f"2026-10-24T12:00:{i:02d}Z")])
+        post(api, [dict(event("x", f"e{i}"), t=stamp(i))])
     messages = [e["message"] for e in api.c.get("/client-log", headers=api.h()).json()["events"]]
     assert messages == ["e7", "e6", "e5", "e4", "e3"]
 
