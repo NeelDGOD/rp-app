@@ -68,10 +68,30 @@ def ts(): return datetime.utcnow().isoformat()
 
 # ── DATABASE ──────────────────────────────────────────────────────────────────
 class _DBConnWrapper:
+    # libsql rejects a statement with "Stream already in use" when another request is mid-statement on the same
+    # underlying stream. The statement did not run, so asking again a moment later is always safe, on every call
+    # (reads and the final commit included), not only the ones a caller remembered to wrap.
+    BUSY = "Stream already in use"
+    BUSY_TRIES = 6
+
     def __init__(self, inner):
         self._inner = inner
     def __getattr__(self, name):
         return getattr(self._inner, name)
+    def _retry_busy(self, name, *args, **kwargs):
+        for attempt in range(self.BUSY_TRIES):
+            try:
+                return getattr(self._inner, name)(*args, **kwargs)
+            except Exception as e:
+                if self.BUSY not in str(e) or attempt == self.BUSY_TRIES - 1:
+                    raise
+                time.sleep(0.25 * (attempt + 1))
+    def execute(self, *args, **kwargs):
+        return self._retry_busy("execute", *args, **kwargs)
+    def executescript(self, *args, **kwargs):
+        return self._retry_busy("executescript", *args, **kwargs)
+    def commit(self):
+        return self._retry_busy("commit")
     def close(self):
         close = getattr(self._inner, "close", None)
         if close:
